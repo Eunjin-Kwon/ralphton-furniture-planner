@@ -54,6 +54,7 @@ DoD.md               스펙. 기본 골자가 채워져 있고 인터뷰로 완�
 PROGRESS.md          진행 기록. /goal이 턴마다 고친다
 INTERVENTIONS.md     사람 개입 기록
 .claude/settings.json  Claude Code 권한 설정 (npm·git 허용, 로그인 명령 금지)
+PROMPTS.md           당일 단계별 프롬프트 (준비, 인터뷰, 점검, 시운전, /goal, 제출)
 SUBMISSION.md        제출 요약 (16:45에 채움)
 REPORT.md            결과 보고서 1쪽 (16:45에 채움)
 RULES.md             배치 규칙 R1~R5
