@@ -32,7 +32,7 @@
 - 자동 테스트에서 Claude를 실제로 부르지 않는다. 정답 파일(`data/plans/example/plan.json`, `data/products/expected.json`)을 응답 대신 쓴다.
 - `claude auth login`을 스스로 실행하지 않는다. 로그인은 사람이 한다.
 - 범위 밖 기능(상품 링크로 가구 가져오기, 로그인과 DB, 모바일 화면)은 만들지 않는다.
-- `git push`는 하지 않는다.
+- `git push`는 사용자가 요청할 때만 한다. 푸시할 곳은 사용자 본인의 포크(origin)다.
 - 화면 문구는 한국어로 쓴다.
 
 ## 인터뷰에서 추가로 정한 규칙

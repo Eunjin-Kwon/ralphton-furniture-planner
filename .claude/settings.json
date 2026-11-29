@@ -13,7 +13,6 @@
       "Bash(cat *)"
     ],
     "deny": [
-      "Bash(git push*)",
       "Bash(claude auth login*)"
     ]
   }

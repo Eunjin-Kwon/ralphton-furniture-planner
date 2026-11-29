@@ -42,7 +42,9 @@ KAI 12기 랄프톤(2026-11-30) 공통 과제의 스타터 레포다. 과제 명
 
 ## 제출물
 
-필수 제출물은 `AGENTS.md`와 `DoD.md`다. 가장 좋은 것은 작업한 Claude Code 세션 기록(jsonl 파일)까지 내는 것이다. 권장 제출물은 `npm install && npm run dev`로 실행되는 앱과 `README.md`, `PROGRESS.md`, `INTERVENTIONS.md`, 결과 보고서 1쪽(스펙 설계 의도, 스펙이 AI의 작업을 실제로 이끌었는지, 한계)이다.
+이 레포를 자기 GitHub 계정으로 포크해서 진행하고, 결과는 자기 포크에 푸시해서 낸다. 포크는 공개 레포가 되므로 세션 기록을 올리기 전에 비밀번호·토큰 같은 게 들어 있지 않은지 확인한다.
+
+필수 제출물은 `AGENTS.md`와 `DoD.md`다. 가장 좋은 것은 작업한 Claude Code 세션 기록(`logs/session.jsonl`)까지 내는 것이다. 권장 제출물은 `npm install && npm run dev`로 실행되는 앱, `PROGRESS.md`, `INTERVENTIONS.md`, 결과 보고서 1쪽(`REPORT.md`: 스펙 설계 의도, 스펙이 AI의 작업을 실제로 이끌었는지, 한계)이다. 16:45에 `SUBMISSION.md`를 채워 포크에 푸시하고, 맨 위 "강사에게 보낼 내용"을 제출한다.
 
 ## 레포 구성
 
@@ -51,7 +53,9 @@ AGENTS.md            프로젝트 설명, 일하는 순서, 지키는 규칙 (�
 DoD.md               스펙. 기본 골자가 채워져 있고 인터뷰로 완성한다
 PROGRESS.md          진행 기록. /goal이 턴마다 고친다
 INTERVENTIONS.md     사람 개입 기록
-.claude/settings.json  Claude Code 권한 설정 (npm·git 허용, git push 금지)
+.claude/settings.json  Claude Code 권한 설정 (npm·git 허용, 로그인 명령 금지)
+SUBMISSION.md        제출 요약 (16:45에 채움)
+REPORT.md            결과 보고서 1쪽 (16:45에 채움)
 RULES.md             배치 규칙 R1~R5
 docs/
   plan-format.md     도면·가구·배치 파일 형식
@@ -68,7 +72,11 @@ src/                 화면
 
 ## 시작하기
 
-준비물은 Node.js 22 이상, git, Claude 데스크톱 앱(Claude Max 계정으로 로그인)이다. 데스크톱 앱 Code 탭에서 이 폴더를 열어 작업한다. Worktree는 끈 채로 둔다.
+준비물은 Node.js 22 이상, git, Claude 데스크톱 앱(Claude Max 계정으로 로그인), GitHub 계정이다. 데스크톱 앱 Code 탭에서 이 폴더를 열어 작업한다. Worktree는 끈 채로 둔다.
+
+1. GitHub에서 이 레포를 자기 계정으로 포크한다(오른쪽 위 Fork).
+2. 클론해 둔 폴더의 `origin`을 자기 포크로 바꾸고, 원래 주소는 `upstream`으로 남긴다. 그다음 `git push -u origin main`이 되는지 확인한다.
+3. 푸시가 GitHub 로그인 때문에 막히면 터미널에서 `gh auth login`으로 로그인한다(`gh`가 없으면 `brew install gh`).
 
 ```bash
 claude auth status        # loggedIn: true 인지 확인
