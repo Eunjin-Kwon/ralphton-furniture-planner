@@ -1,35 +1,40 @@
 # AGENTS.md
 
-> 템플릿이다. "직접 채울 것"이라고 적힌 곳을 자기 규칙으로 채운다. "바꾸지 않는 규칙"은 과제 공통이라 그대로 둔다.
+이 저장소에서 일하는 AI가 먼저 읽는 파일이다. 무엇을 만드는지, 어떤 순서로 일하는지, 무엇을 지켜야 하는지 적혀 있다.
 
-## 프로젝트
+## 이 프로젝트
 
-- 과제 명세는 [README.md](README.md), 배치 규칙은 [RULES.md](RULES.md), 파일 형식은 [docs/plan-format.md](docs/plan-format.md), Claude 호출 규칙은 [docs/agent-sdk.md](docs/agent-sdk.md)에 있다.
+새 집 평면도 캡처와 가구 상품 사진을 올리면 2D 도면과 3D 공간으로 바꿔 보여 주고, 가구를 실제 크기로 놓아 보면서 배치 규칙 위반을 표시하는 3D 가구 배치 시뮬레이터를 만든다. 왜 만드는지와 기능 목록은 [README.md](README.md)에 있다.
+
+- 이미지 인식은 앱 서버에서 Claude Agent SDK로 한다. 모델은 `claude-sonnet-5-5`로 고정하고 외부 API 키는 쓰지 않는다. 호출 규칙은 [docs/agent-sdk.md](docs/agent-sdk.md)에 있다.
+- 배치 규칙은 [RULES.md](RULES.md), 도면·가구·배치 파일 형식은 [docs/plan-format.md](docs/plan-format.md)에 있다.
 - 스택은 Node.js 22, Vite, TypeScript다. 화면은 `src/`, 서버 API는 `server/`, 화면과 서버가 같이 쓰는 타입은 `shared/types.ts`에 둔다.
 - 실행은 `npm install && npm run dev`(http://localhost:5173), 테스트는 `npm test`, 빌드는 `npm run build`다.
 
-## 바꾸지 않는 규칙
+## 일하는 순서
 
-- `data/`와 `samples/`의 파일은 정답이므로 고치지 않는다.
-- 외부 API 키를 쓰지 않는다. Claude 호출은 docs/agent-sdk.md의 방식(Agent SDK, `claude-sonnet-5-5`)만 쓴다.
-- 자동 테스트에서 Claude를 실제로 부르지 않는다. 정답 파일(`data/plans/example/plan.json`, `data/products/expected.json`)을 응답 대신 넣어 쓴다.
+1. 스펙부터 정한다. [DoD.md](DoD.md)가 확정되기 전에는 기능 코드를 짜지 않는다.
+2. 사용자와 인터뷰해서 스펙을 구체화한다. 사용자가 만들고 싶은 모습을 설명하면, 애매하거나 빠진 것을 한 번에 하나씩 묻는다. 정해진 내용은 그때그때 DoD.md에 반영한다. 사용자가 정하지 않은 것을 마음대로 정해 넣지 않는다.
+3. 사용자가 스펙 확정이라고 하면 DoD.md를 기준으로 `/goal`을 걸어 구현한다.
+
+## 구현할 때 (/goal의 매 턴)
+
+- DoD.md의 필수 구현을 위에서부터 하나씩 한다. 필수가 모두 통과하기 전에는 "빠져도 되는 것"에 손대지 않는다.
+- 끝났다고 말하기 전에 DoD.md에 적힌 그 항목의 확인 방법을 실행하고, 결과를 대화에 그대로 보여 준다. `/goal`의 완료 판정은 대화만 보고 한다.
+- 턴이 끝날 때마다 [PROGRESS.md](PROGRESS.md)에 한 일, 확인 결과, 다음 할 일을 적는다. 확인을 통과했으면 커밋한다. 대화가 길어져도 PROGRESS.md만 읽으면 이어 갈 수 있게 쓴다.
+- DoD.md에 없는 설계 판단이 필요하면 PROGRESS.md의 "정할 것"에 적고, 가장 단순한 쪽으로 진행한다.
+- 같은 확인이 3번 연속 실패하면 PROGRESS.md에 막힌 이유를 적고 다음 항목으로 넘어간다.
+- 턴을 시작할 때 [INTERVENTIONS.md](INTERVENTIONS.md)를 읽는다. 사람이 직접 고친 내용이 적혀 있다.
+
+## 지키는 규칙
+
+- `data/`와 `samples/`의 정답 파일은 고치지 않는다. 테스트를 통과시키려고 이미 있는 테스트를 고치지 않는다.
+- 자동 테스트에서 Claude를 실제로 부르지 않는다. 정답 파일(`data/plans/example/plan.json`, `data/products/expected.json`)을 응답 대신 쓴다.
 - `claude auth login`을 스스로 실행하지 않는다. 로그인은 사람이 한다.
 - 범위 밖 기능(상품 링크로 가구 가져오기, 로그인과 DB, 모바일 화면)은 만들지 않는다.
+- `git push`는 하지 않는다.
 - 화면 문구는 한국어로 쓴다.
 
-## 작업 방식 (직접 채울 것)
+## 인터뷰에서 추가로 정한 규칙
 
-- 한 턴에 하는 일의 크기:
-- 필수 기능을 만드는 순서:
-- 끝났다고 말하기 전에 확인할 것: [DoD.md](DoD.md)의 해당 항목
-- 막혔을 때 할 일:
-
-## 하지 말 것 (직접 채울 것)
-
-- 예: 테스트를 통과시키려고 테스트나 정답 파일을 고치지 않는다.
--
-
-## 기록
-
-- 턴이 끝날 때마다 [PROGRESS.md](PROGRESS.md)에 한 일, 다음 할 일, 실패한 확인을 적는다.
-- 사람이 직접 고친 내용은 [INTERVENTIONS.md](INTERVENTIONS.md)에 있다. 턴을 시작할 때 읽는다.
+(인터뷰 중에 정한 작업 규칙이 있으면 여기에 덧붙인다. 예: 화면부터 먼저 만든다, 커밋 메시지는 "기능 번호: 한 일" 형식)
