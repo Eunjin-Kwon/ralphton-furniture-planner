@@ -74,9 +74,11 @@ src/                 화면
 
 준비물은 Node.js 22 이상, git, Claude 데스크톱 앱(Claude Max 계정으로 로그인), GitHub 계정이다. 데스크톱 앱 Code 탭에서 이 폴더를 열어 작업한다. Worktree는 끈 채로 둔다.
 
-1. GitHub에서 이 레포를 자기 계정으로 포크한다(오른쪽 위 Fork).
-2. 클론해 둔 폴더의 `origin`을 자기 포크로 바꾸고, 원래 주소는 `upstream`으로 남긴다. 그다음 `git push -u origin main`이 되는지 확인한다.
-3. 푸시가 GitHub 로그인 때문에 막히면 터미널에서 `gh auth login`으로 로그인한다(`gh`가 없으면 `brew install gh`).
+1. 터미널에서 `gh auth login`으로 GitHub에 로그인한다(GitHub.com → HTTPS → Git 인증 Yes → 브라우저). `gh`가 없으면 먼저 `brew install gh`.
+2. 클론해 둔 폴더에서 `gh repo fork --remote`를 실행한다. 자기 계정에 포크가 생기고, 원래 주소는 `upstream`, 자기 포크는 `origin`이 된다.
+3. `git pull upstream main`으로 최신을 받고 `git push -u origin main`이 되는지 확인한다.
+
+데스크톱 앱에서는 첫 메시지로 Claude에게 이 순서를 맡기면 된다(로그인만 사람이 터미널에서 한다).
 
 ```bash
 claude auth status        # loggedIn: true 인지 확인
