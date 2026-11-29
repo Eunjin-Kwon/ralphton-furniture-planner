@@ -19,7 +19,7 @@
 
 ## 작업 방식 (직접 채울 것)
 
-- 한 번 반복할 때 하는 일의 크기:
+- 한 턴에 하는 일의 크기:
 - 필수 기능을 만드는 순서:
 - 끝났다고 말하기 전에 확인할 것: [DoD.md](DoD.md)의 해당 항목
 - 막혔을 때 할 일:
@@ -31,5 +31,5 @@
 
 ## 기록
 
-- 반복이 끝날 때마다 [PROGRESS.md](PROGRESS.md)에 한 일, 다음 할 일, 실패한 확인을 적는다.
-- 사람이 직접 고친 내용은 [INTERVENTIONS.md](INTERVENTIONS.md)에 있다. 반복을 시작할 때 읽는다.
+- 턴이 끝날 때마다 [PROGRESS.md](PROGRESS.md)에 한 일, 다음 할 일, 실패한 확인을 적는다.
+- 사람이 직접 고친 내용은 [INTERVENTIONS.md](INTERVENTIONS.md)에 있다. 턴을 시작할 때 읽는다.
