@@ -45,3 +45,10 @@ select { width: 100%; }
 .label text { text-anchor: middle; }
 .room-name { font-size: 24px; font-weight: 700; fill: #222; }
 .room-area { font-size: 18px; fill: #57606a; }
+
+#view3d canvas { display: block; cursor: grab; }
+.view-buttons { position: absolute; right: 8px; top: 6px; display: flex; gap: 6px; }
+.view-help { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: #57606a; pointer-events: none; }
+.view-error { position: absolute; top: 40px; left: 10px; }
+.tooltip { position: fixed; z-index: 30; max-width: 280px; padding: 7px 10px; border-radius: 6px; background: #24292f; color: #fff; font-size: 12px; line-height: 1.6; pointer-events: none; }
+.tooltip[hidden] { display: none; }

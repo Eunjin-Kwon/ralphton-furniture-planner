@@ -10,6 +10,8 @@ export interface State {
   catalog: CatalogItem[]
   loggedIn: boolean | null // null은 확인 중
   selectedId: string | null
+  /** popover를 띄울 화면 좌표(가구를 클릭한 자리) */
+  anchor: { x: number; y: number } | null
   selectedRoomId: string | null
   selectedWallId: string | null
   /** 예시 배치를 보는 중이면 그 이름. 이때의 변경은 저장하지 않는다 */
@@ -26,7 +28,7 @@ const SAVE_DELAY = 250
 export function createStore(persist: Persist) {
   let state: State = {
     plans: [], planId: 'example', plan: null, items: [], catalog: [], loggedIn: null,
-    selectedId: null, selectedRoomId: null, selectedWallId: null, preview: null,
+    selectedId: null, anchor: null, selectedRoomId: null, selectedWallId: null, preview: null,
   }
   const listeners: ((s: State) => void)[] = []
   let pending: { planId: string; layout: Layout } | null = null

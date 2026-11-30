@@ -1,0 +1,251 @@
+// 오른쪽 3D 화면. 상태를 읽어 그리기만 하고, 3D에서는 가구를 옮기지 않는다(보기와 클릭).
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { $ } from './dom.ts'
+import { buildModel, type Box } from './model3d.ts'
+import type { State, Store } from './store.ts'
+import { hideTooltip, showTooltip } from './tooltip.ts'
+
+/** 가구에 두를 테두리 색과 툴팁 문장 */
+export type Marks = Map<string, { color: string; lines: string[] }>
+
+const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래그
+
+export function createView3d(root: HTMLElement, store: Store, marksOf: (s: State) => Marks) {
+  root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
+    <div class="view-buttons"><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
+    <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`
+  let renderer: THREE.WebGLRenderer
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true })
+  } catch {
+    root.insertAdjacentHTML('beforeend', '<p class="error view-error">이 브라우저에서는 3D를 그릴 수 없어요(WebGL).</p>')
+    return
+  }
+  renderer.setPixelRatio(window.devicePixelRatio)
+  root.prepend(renderer.domElement)
+
+  const scene = new THREE.Scene()
+  scene.background = new THREE.Color('#e9ecef')
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8d8576', 2.2))
+  const sun = new THREE.DirectionalLight('#ffffff', 1.2)
+  sun.position.set(400, 900, 600)
+  scene.add(sun)
+
+  const camera = new THREE.PerspectiveCamera(45, 1, 10, 100000)
+  const controls = new OrbitControls(camera, renderer.domElement)
+  // Blender처럼: 왼쪽·가운데 드래그 회전, 오른쪽 드래그 이동(Shift+드래그 이동은 기본 지원)
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN }
+  controls.maxPolarAngle = Math.PI / 2 - 0.02
+
+  const house = new THREE.Group()
+  const furniture = new THREE.Group()
+  scene.add(house, furniture)
+
+  let center = new THREE.Vector3()
+  let radius = 500
+  let wallViews: { meshes: THREE.Mesh[]; horizontal: boolean; at: number }[] = []
+
+  const clear = (group: THREE.Group) => {
+    group.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      mesh.geometry?.dispose()
+      if (mesh.material) [mesh.material].flat().forEach((m) => m.dispose())
+    })
+    group.clear()
+  }
+  const boxMesh = (b: Box, material: THREE.Material) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), material)
+    mesh.position.set(b.x, b.y, b.z)
+    return mesh
+  }
+
+  /** 카메라와 집 가운데가 벽을 사이에 두고 있으면 그 벽은 반투명 */
+  function draw() {
+    for (const wall of wallViews) {
+      const eye = wall.horizontal ? camera.position.z : camera.position.x
+      const mid = wall.horizontal ? center.z : center.x
+      const near = (eye - wall.at) * (mid - wall.at) < 0
+      for (const mesh of wall.meshes) {
+        const m = mesh.material as THREE.MeshLambertMaterial
+        m.opacity = near ? 0.22 : 1
+        m.depthWrite = !near
+      }
+    }
+    renderer.render(scene, camera)
+  }
+  controls.addEventListener('change', draw)
+
+  /** 화면 칸 크기에 렌더러와 카메라 비율을 맞춘다 */
+  function fit() {
+    const { clientWidth: w, clientHeight: h } = root
+    if (!w || !h) return
+    renderer.setSize(w, h)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  // 사용자가 시점을 만지기 전에는 칸 크기가 바뀌면 시점을 다시 맞춘다
+  let touched = false
+  controls.addEventListener('start', () => (touched = true))
+
+  let currentView: 'home' | 'top' = 'home'
+  function setView(view: 'home' | 'top') {
+    fit()
+    currentView = view
+    touched = false
+    const distance = radius / Math.tan((camera.fov * Math.PI) / 360) / Math.min(1, camera.aspect)
+    controls.target.copy(center)
+    if (view === 'top') camera.position.set(center.x, distance * 1.15, center.z + 1) // 화면 위쪽이 2D의 위쪽
+    else camera.position.set(center.x, distance * 0.98, center.z + distance * 0.7)
+    controls.update()
+    draw()
+  }
+
+  function buildHouse(s: State) {
+    clear(house)
+    const plan = s.plan!
+    const model = buildModel(plan, [], s.catalog)
+    for (const room of plan.rooms) {
+      const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(p.x, p.y)))
+      const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2)
+      const wet = /욕실|화장실|발코니|베란다|다용도/.test(room.name)
+      house.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: wet ? '#d5e0e8' : '#e8d9bd', side: THREE.DoubleSide })))
+    }
+    wallViews = model.walls.map((wall) => {
+      const meshes = wall.boxes.map((b) => {
+        const mesh = boxMesh(b, new THREE.MeshLambertMaterial({ color: '#f4f2ee', transparent: true }))
+        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: '#8c8f94', transparent: true, opacity: 0.6 })))
+        house.add(mesh)
+        return mesh
+      })
+      return { meshes, horizontal: wall.horizontal, at: wall.horizontal ? wall.a.y : wall.a.x }
+    })
+    // 창문 유리와 미닫이문 판. 문과 통로는 뚫린 채로 둔다
+    for (const o of model.openings) {
+      if (o.type !== 'window' && o.type !== 'sliding-door') continue
+      const width = o.type === 'window' ? o.width : o.width * 0.55
+      const shift = o.type === 'window' ? 0 : -o.width * 0.225
+      const thin = 3
+      house.add(
+        boxMesh(
+          {
+            x: o.x + (o.horizontal ? shift : 0), z: o.z + (o.horizontal ? 0 : shift), y: o.bottom + o.height / 2, h: o.height,
+            w: o.horizontal ? width : thin, d: o.horizontal ? thin : width,
+          },
+          new THREE.MeshLambertMaterial({ color: o.type === 'window' ? '#6fb3e8' : '#b08d68', transparent: true, opacity: o.type === 'window' ? 0.4 : 0.75, depthWrite: false }),
+        ),
+      )
+    }
+    const box = new THREE.Box3()
+    for (const w of plan.walls) {
+      box.expandByPoint(new THREE.Vector3(w.a.x, 0, w.a.y))
+      box.expandByPoint(new THREE.Vector3(w.b.x, 0, w.b.y))
+    }
+    box.getCenter(center)
+    const size = box.getSize(new THREE.Vector3())
+    radius = Math.max(size.x, size.z) * 0.55
+  }
+
+  function buildFurniture(s: State) {
+    clear(furniture)
+    const marks = marksOf(s)
+    for (const f of buildModel(s.plan!, s.items, s.catalog).furniture) {
+      const { width, depth, height, color } = f.spec
+      const group = new THREE.Group()
+      group.position.set(f.x, 0, f.z)
+      group.rotation.y = f.rotationY
+      group.userData.itemId = f.id
+      const body = boxMesh({ x: 0, y: height / 2, z: 0, w: width, h: height, d: depth }, new THREE.MeshLambertMaterial({ color }))
+      body.add(new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry), new THREE.LineBasicMaterial({ color: s.selectedId === f.id ? '#1f6feb' : '#4a4a4a' })))
+      // 정면 표시 띠
+      const front = boxMesh({ x: 0, y: height * 0.75, z: depth / 2 + 0.6, w: width * 0.7, h: Math.max(1, height * 0.05), d: 1 }, new THREE.MeshLambertMaterial({ color: '#33312e' }))
+      group.add(body, front)
+      const mark = marks.get(f.id)
+      const outline = mark?.color ?? (s.selectedId === f.id ? '#1f6feb' : null)
+      if (outline) {
+        // 선은 굵기를 못 바꾸므로 모서리마다 얇은 막대를 둘러 테두리를 만든다
+        const material = new THREE.MeshBasicMaterial({ color: outline })
+        const t = 4
+        for (const y of [0, height]) {
+          for (const z of [-depth / 2, depth / 2]) group.add(boxMesh({ x: 0, y, z, w: width + t, h: t, d: t }, material.clone()))
+          for (const x of [-width / 2, width / 2]) group.add(boxMesh({ x, y, z: 0, w: t, h: t, d: depth + t }, material.clone()))
+        }
+        for (const x of [-width / 2, width / 2]) {
+          for (const z of [-depth / 2, depth / 2]) group.add(boxMesh({ x, y: height / 2, z, w: t, h: height, d: t }, material.clone()))
+        }
+        material.dispose()
+      }
+      furniture.add(group)
+    }
+  }
+
+  // ---- 마우스: 가구 hover와 클릭 ----
+  const ray = new THREE.Raycaster()
+  const pick = (e: PointerEvent): string | null => {
+    const r = renderer.domElement.getBoundingClientRect()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera)
+    // 벽은 통과시켜, 벽 뒤에 보이는 가구도 고를 수 있게 한다
+    let node: THREE.Object3D | null = ray.intersectObjects(furniture.children, true)[0]?.object ?? null
+    while (node && !node.userData.itemId) node = node.parent
+    return node?.userData.itemId ?? null
+  }
+  let down: { x: number; y: number; moved: boolean } | null = null
+  const canvas = renderer.domElement
+  canvas.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY, moved: false }
+    hideTooltip()
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (down) {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP) down.moved = true
+      return
+    }
+    const id = pick(e)
+    canvas.style.cursor = id ? 'pointer' : 'grab'
+    const mark = id ? marksOf(store.get()).get(id) : undefined
+    if (mark) showTooltip(mark.lines, e.clientX, e.clientY)
+    else hideTooltip()
+  })
+  canvas.addEventListener('pointerleave', hideTooltip)
+  // OrbitControls가 pointerup을 가로채도 받도록 window에서 듣는다
+  window.addEventListener('pointerup', (e) => {
+    const start = down
+    down = null
+    if (!start || start.moved || e.button !== 0 || e.target !== canvas) return
+    const id = pick(e)
+    store.set({ selectedId: id, anchor: id ? { x: e.clientX, y: e.clientY } : null })
+  })
+
+  root.addEventListener('click', (e) => {
+    const view = (e.target as Element).closest<HTMLElement>('[data-view]')?.dataset.view
+    if (view === 'home' || view === 'top') setView(view)
+  })
+
+  let shownPlan: State['plan'] = null
+  let shownPlanId = ''
+  let shown: unknown[] = []
+  function render(s: State) {
+    if (!s.plan) return
+    const planChanged = s.plan !== shownPlan
+    if (planChanged) buildHouse(s)
+    // 가구와 상관없는 변경에는 다시 만들지 않는다
+    const next = [s.items, s.catalog, s.selectedId]
+    if (planChanged || next.some((v, i) => v !== shown[i])) buildFurniture(s)
+    shown = next
+    // 다른 도면을 열었을 때만 시점을 처음으로
+    const switched = shownPlanId !== s.planId
+    shownPlan = s.plan
+    shownPlanId = s.planId
+    if (switched) setView('home')
+    else draw()
+  }
+
+  new ResizeObserver(() => {
+    if (!store.get().plan) return fit()
+    if (!touched) return setView(currentView)
+    fit()
+    draw()
+  }).observe(root)
+
+  store.subscribe(render)
+}
