@@ -69,7 +69,7 @@ export function createView2d(root: HTMLElement, store: Store) {
     if (!s.plan) return
     const box = planViewBox(s.plan)
     svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.width} ${box.height}`)
-    paint($('#layer-plan', root), renderPlan(s.plan, { wallId: s.selectedWallId, roomId: s.selectedRoomId }))
+    paint($('#layer-plan', root), renderPlan(s.plan, { wallId: s.selectedWallId, roomId: s.selectedRoomId }, s.finishes))
     paint($('#layer-furniture', root), renderFurniture(s.items, s.catalog, marksOf(s), s.selectedId))
   }
   store.subscribe(render)

@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { arrangeByChat } from '../shared/chat.ts'
 import { validatePlan } from '../shared/plan.ts'
 import { createProductItem, toDraft } from '../shared/product.ts'
-import type { CatalogItem, Layout, Plan } from '../shared/types.ts'
+import type { CatalogItem, Finishes, Layout, Plan, Save } from '../shared/types.ts'
 import type { AuthStatus } from './auth.ts'
 import type { ImageInput } from './claude.ts'
 
@@ -62,6 +62,15 @@ export function createService(deps: ServiceDeps) {
     throw new UserError('없는 도면입니다')
   }
 
+  const checkFinishes = (input: unknown): Finishes => {
+    if (input === undefined) return {}
+    const color = (v: unknown) => v === undefined || (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v))
+    const ok = typeof input === 'object' && input !== null && Object.values(input).every((f: any) => f && color(f.floor) && color(f.wall))
+    if (!ok) throw new UserError('벽지·바닥 색 형식이 잘못됐습니다')
+    return input as Finishes
+  }
+  const savesPath = (id: string) => join(planDir(id), 'saves.json')
+
   const checkLayout = (id: string, input: unknown): Layout => {
     const items = (input as Layout | undefined)?.items
     const ok =
@@ -70,7 +79,12 @@ export function createService(deps: ServiceDeps) {
         (i) => typeof i?.id === 'string' && typeof i.catalogId === 'string' && Number.isFinite(i.x) && Number.isFinite(i.y) && ROTATIONS.includes(i.rotation),
       )
     if (!ok) throw new UserError('배치 형식이 잘못됐습니다')
-    return { plan: id, items: items.map(({ id, catalogId, x, y, rotation }) => ({ id, catalogId, x, y, rotation })) }
+    const finishes = checkFinishes((input as Layout).finishes)
+    return {
+      plan: id,
+      items: items.map(({ id, catalogId, x, y, rotation }) => ({ id, catalogId, x, y, rotation })),
+      ...(Object.keys(finishes).length ? { finishes } : {}),
+    }
   }
 
   const setLast = (id: string) => writeJson(join(storageDir, 'state.json'), { lastPlanId: id })
@@ -132,6 +146,21 @@ export function createService(deps: ServiceDeps) {
       const checkedLayout = checkLayout(id, layout)
       await writeJson(join(planDir(id), 'plan.json'), checked)
       await writeJson(join(planDir(id), 'layout.json'), checkedLayout)
+    },
+
+    async listSaves(id: string): Promise<Save[]> {
+      await loadPlan(id)
+      return (await readJson<Save[]>(savesPath(id))) ?? []
+    },
+
+    async addSave(id: string, body: { name?: unknown; items?: unknown; finishes?: unknown }) {
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      if (!name || name.length > 40) throw new UserError('저장 이름을 1~40자로 적어 주세요')
+      const { items, finishes = {} } = checkLayout(id, body)
+      const list = await this.listSaves(id)
+      const save: Save = { id: `save-${Date.now().toString(36)}-${list.length}`, name, savedAt: new Date().toISOString(), items, finishes }
+      await writeJson(savesPath(id), [...list, save])
+      return save
     },
 
     async saveLayout(id: string, layout: unknown) {

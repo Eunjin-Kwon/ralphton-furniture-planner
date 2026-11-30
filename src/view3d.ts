@@ -1,9 +1,11 @@
 // 오른쪽 3D 화면. 상태를 읽어 그리기만 하고, 3D에서는 가구를 옮기지 않는다(보기와 클릭).
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { roomCenter } from '../shared/layout.ts'
+import { roomArea } from '../shared/plan.ts'
 import { $ } from './dom.ts'
 import { marksOf } from './marks.ts'
-import { buildModel, type Box } from './model3d.ts'
+import { buildModel, wallpaperPanels, type Box } from './model3d.ts'
 import type { State, Store } from './store.ts'
 import { hideTooltip, showTooltip } from './tooltip.ts'
 
@@ -11,7 +13,7 @@ const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래
 
 export function createView3d(root: HTMLElement, store: Store) {
   root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
-    <div class="view-buttons"><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
+    <div class="view-buttons"><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
     <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`
   let renderer: THREE.WebGLRenderer
   try {
@@ -25,7 +27,8 @@ export function createView3d(root: HTMLElement, store: Store) {
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#eef2f8')
-  scene.add(new THREE.HemisphereLight('#ffffff', '#8d8576', 2.2))
+  const sky = new THREE.HemisphereLight('#ffffff', '#8d8576', 2.2)
+  scene.add(sky)
   const sun = new THREE.DirectionalLight('#ffffff', 1.2)
   sun.position.set(400, 900, 600)
   scene.add(sun)
@@ -38,7 +41,25 @@ export function createView3d(root: HTMLElement, store: Store) {
 
   const house = new THREE.Group()
   const furniture = new THREE.Group()
-  scene.add(house, furniture)
+  const lamps = new THREE.Group() // 밤에 켜는 실내등
+  scene.add(house, furniture, lamps)
+  let night = false
+  let glass: THREE.MeshLambertMaterial[] = []
+
+  /** 낮과 밤: 하늘, 햇빛, 실내등, 창문 색을 바꾼다 */
+  function applyLight() {
+    scene.background = new THREE.Color(night ? '#0e1530' : '#eef2f8')
+    sky.color.set(night ? '#6477b8' : '#ffffff')
+    sky.groundColor.set(night ? '#1a1830' : '#8d8576')
+    sky.intensity = night ? 0.75 : 2.2
+    sun.color.set(night ? '#8ea6ff' : '#ffffff') // 밤에는 달빛
+    sun.intensity = night ? 0.25 : 1.2
+    lamps.visible = night
+    for (const m of glass) {
+      m.color.set(night ? '#1d2b63' : '#6fb3e8')
+      m.opacity = night ? 0.7 : 0.4
+    }
+  }
 
   let center = new THREE.Vector3()
   let radius = 500
@@ -103,11 +124,24 @@ export function createView3d(root: HTMLElement, store: Store) {
     clear(house)
     const plan = s.plan!
     const model = buildModel(plan, [], s.catalog)
+    glass = []
+    lamps.clear()
+    // 방마다 천장 가까이에 따뜻한 등과 전구를 하나씩 둔다
+    for (const room of plan.rooms) {
+      const c = roomCenter(room)
+      // decay 0: 거리에 따라 급히 어두워지지 않고, distance까지만 부드럽게 비춘다(단위가 cm라서)
+      const light = new THREE.PointLight('#ffbf6e', 1.6, Math.max(420, Math.sqrt(roomArea(room)) * 1.5), 0)
+      light.position.set(c.x, plan.ceilingHeight - 35, c.y)
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffe2ad' }))
+      bulb.position.copy(light.position)
+      lamps.add(light, bulb)
+    }
     for (const room of plan.rooms) {
       const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(p.x, p.y)))
       const geometry = new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2)
       const wet = /욕실|화장실|발코니|베란다|다용도/.test(room.name)
-      house.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: wet ? '#d5e0e8' : '#e8d9bd', side: THREE.DoubleSide })))
+      const color = s.finishes[room.id]?.floor ?? (wet ? '#d5e0e8' : '#e8d9bd')
+      house.add(new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })))
     }
     wallViews = model.walls.map((wall) => {
       const meshes = wall.boxes.map((b) => {
@@ -118,19 +152,27 @@ export function createView3d(root: HTMLElement, store: Store) {
       })
       return { meshes, horizontal: wall.horizontal, at: wall.horizontal ? wall.a.y : wall.a.x }
     })
+    // 벽지는 그 벽과 함께 반투명해지도록 같은 묶음에 넣는다
+    for (const panel of wallpaperPanels(plan, model.walls, s.finishes)) {
+      const mesh = boxMesh(panel.box, new THREE.MeshLambertMaterial({ color: panel.color, transparent: true }))
+      house.add(mesh)
+      wallViews[model.walls.findIndex((w) => w.id === panel.wallId)].meshes.push(mesh)
+    }
     // 창문 유리와 미닫이문 판. 문과 통로는 뚫린 채로 둔다
     for (const o of model.openings) {
       if (o.type !== 'window' && o.type !== 'sliding-door') continue
       const width = o.type === 'window' ? o.width : o.width * 0.55
       const shift = o.type === 'window' ? 0 : -o.width * 0.225
       const thin = 3
+      const material = new THREE.MeshLambertMaterial({ color: o.type === 'window' ? '#6fb3e8' : '#b08d68', transparent: true, opacity: o.type === 'window' ? 0.4 : 0.75, depthWrite: false })
+      if (o.type === 'window') glass.push(material)
       house.add(
         boxMesh(
           {
             x: o.x + (o.horizontal ? shift : 0), z: o.z + (o.horizontal ? 0 : shift), y: o.bottom + o.height / 2, h: o.height,
             w: o.horizontal ? width : thin, d: o.horizontal ? thin : width,
           },
-          new THREE.MeshLambertMaterial({ color: o.type === 'window' ? '#6fb3e8' : '#b08d68', transparent: true, opacity: o.type === 'window' ? 0.4 : 0.75, depthWrite: false }),
+          material,
         ),
       )
     }
@@ -142,6 +184,7 @@ export function createView3d(root: HTMLElement, store: Store) {
     box.getCenter(center)
     const size = box.getSize(new THREE.Vector3())
     radius = Math.max(size.x, size.z) * 0.55
+    applyLight()
   }
 
   function buildFurniture(s: State) {
@@ -217,15 +260,26 @@ export function createView3d(root: HTMLElement, store: Store) {
   root.addEventListener('click', (e) => {
     const view = (e.target as Element).closest<HTMLElement>('[data-view]')?.dataset.view
     if (view === 'home' || view === 'top') setView(view)
+    if (view === 'night') {
+      night = !night
+      const button = (e.target as Element).closest<HTMLButtonElement>('[data-view]')!
+      button.textContent = night ? '☀️ 낮' : '🌙 밤'
+      button.setAttribute('aria-pressed', String(night))
+      root.classList.toggle('night', night)
+      applyLight()
+      draw()
+    }
   })
 
   let shownPlan: State['plan'] = null
   let shownPlanId = ''
   let shown: unknown[] = []
+  let shownFinishes: State['finishes'] | null = null
   function render(s: State) {
     if (!s.plan) return
     const planChanged = s.plan !== shownPlan
-    if (planChanged) buildHouse(s)
+    if (planChanged || s.finishes !== shownFinishes) buildHouse(s)
+    shownFinishes = s.finishes
     // 가구와 상관없는 변경에는 다시 만들지 않는다
     const next = [s.items, s.catalog, s.selectedId]
     if (planChanged || next.some((v, i) => v !== shown[i])) buildFurniture(s)

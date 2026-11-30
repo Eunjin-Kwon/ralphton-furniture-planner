@@ -101,7 +101,20 @@ export interface LayoutItem {
   rotation: 0 | 90 | 180 | 270
 }
 
+/** 방마다 고른 바닥색과 벽지색(#rrggbb) */
+export type Finishes = Record<string, { floor?: string; wall?: string }>
+
+/** 이름 붙여 저장한 배치 */
+export interface Save {
+  id: string
+  name: string
+  savedAt: string
+  items: LayoutItem[]
+  finishes: Finishes
+}
+
 export interface Layout {
   plan: string
   items: LayoutItem[]
+  finishes?: Finishes
 }

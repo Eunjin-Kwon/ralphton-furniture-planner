@@ -1,8 +1,8 @@
 // 도면과 배치를 3D 상자 목록으로 바꾼다(그리기 라이브러리와 무관한 숫자만).
 // 좌표: 2D의 x → 3D의 x(좌우), 2D의 y → 3D의 z(앞뒤), 3D의 y는 높이. 단위 cm.
-import { findWall, pointOnWall } from '../shared/geometry.ts'
+import { findWall, pointInPolygon, pointOnWall } from '../shared/geometry.ts'
 import { wallLength } from '../shared/plan.ts'
-import type { CatalogItem, LayoutItem, Opening, Plan } from '../shared/types.ts'
+import type { CatalogItem, Finishes, LayoutItem, Opening, Plan } from '../shared/types.ts'
 
 /** 가운데 좌표와 크기 */
 export interface Box {
@@ -95,4 +95,45 @@ export function buildModel(plan: Plan, items: LayoutItem[], catalog: CatalogItem
   })
 
   return { walls, openings, furniture }
+}
+
+/**
+ * 벽지: 방 안쪽 면에 닿는 벽 조각마다 얇은 판을 붙인다.
+ * 벽 조각은 이미 문·창문 자리가 뚫려 있어 판도 그 자리를 피한다.
+ */
+export function wallpaperPanels(plan: Plan, walls: ReturnType<typeof buildModel>['walls'], finishes: Finishes) {
+  const THIN = 0.8
+  return plan.rooms.flatMap((room) => {
+    const color = finishes[room.id]?.wall
+    if (!color) return []
+    return room.polygon.flatMap((a, i) => {
+      const b = room.polygon[(i + 1) % room.polygon.length]
+      const horizontal = a.y === b.y
+      if (!horizontal && a.x !== b.x) return []
+      const line = horizontal ? a.y : a.x
+      const [lo, hi] = [horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y)]
+      // 방이 이 변의 어느 쪽에 있는지
+      const mid = (lo + hi) / 2
+      const inside = pointInPolygon(horizontal ? { x: mid, y: line + 1 } : { x: line + 1, y: mid }, room.polygon) ? 1 : -1
+      return walls
+        .filter((w) => w.horizontal === horizontal && Math.abs((horizontal ? w.a.y : w.a.x) - line) <= w.thickness / 2 + 3)
+        .flatMap((w) =>
+          w.boxes.flatMap((box) => {
+            const center = horizontal ? box.x : box.z
+            const half = (horizontal ? box.w : box.d) / 2
+            const from = Math.max(lo, center - half)
+            const to = Math.min(hi, center + half)
+            if (to - from <= 0.5) return []
+            // 벽 면과 바닥 경계 중 방 쪽으로 더 들어온 자리에 붙여 벽에 묻히지 않게 한다
+            const face = (horizontal ? w.a.y : w.a.x) + (inside * w.thickness) / 2
+            const at = (inside > 0 ? Math.max(face, line) : Math.min(face, line)) + (inside * THIN) / 2
+            const along = (from + to) / 2
+            const panel: Box = horizontal
+              ? { x: along, y: box.y, z: at, w: to - from, h: box.h, d: THIN }
+              : { x: at, y: box.y, z: along, w: THIN, h: box.h, d: to - from }
+            return [{ box: panel, color, wallId: w.id }]
+          }),
+        )
+    })
+  })
 }

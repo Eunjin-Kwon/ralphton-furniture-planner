@@ -53,6 +53,10 @@ async function route(service: Service, method: string, path: string, req: Incomi
       return service.catalog()
     case 'POST product-draft':
       return service.readProduct(body)
+    case 'GET saves/:id':
+      return service.listSaves(id)
+    case 'POST saves/:id':
+      return service.addSave(id, body)
     case 'POST chat':
       return service.chat(body)
     case 'POST products':

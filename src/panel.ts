@@ -1,6 +1,7 @@
 // 왼쪽 컨트롤 패널: 계정 연결, 도면 선택·업로드, 축척 보정
 import { scalePlan, wallLength } from '../shared/plan.ts'
 import { api, readImage, type ImageUpload } from './api.ts'
+import { createDecorPanel } from './decorPanel.ts'
 import { $, esc, paint } from './dom.ts'
 import { createFurniturePanel } from './furniturePanel.ts'
 import { marksOf } from './marks.ts'
@@ -19,6 +20,7 @@ export function createPanel(root: HTMLElement, store: Store) {
     </section>
     <section><h2>축척 보정</h2><div id="scale"></div></section>
     <section><h2>위반·주의</h2><div id="violations"></div></section>
+    <div id="decor"></div>
     <div id="furniture"></div>
     <div id="message" role="status"></div>`
 
@@ -91,7 +93,7 @@ export function createPanel(root: HTMLElement, store: Store) {
     guard(async () => {
       const s = store.get()
       if (!s.plan || !s.selectedWallId || s.preview) return
-      const next = scalePlan(s.plan, { plan: s.planId, items: s.items }, s.selectedWallId, length)
+      const next = scalePlan(s.plan, { plan: s.planId, items: s.items, finishes: s.finishes }, s.selectedWallId, length)
       await store.flush()
       await api.savePlan(s.planId, next.plan, next.layout)
       store.set({ plan: next.plan, items: next.layout.items })
@@ -179,6 +181,7 @@ export function createPanel(root: HTMLElement, store: Store) {
   }
 
   store.subscribe(render)
+  createDecorPanel($('#decor', root), store, say)
   createFurniturePanel($('#furniture', root), store, say)
   guard(checkAuth)
   return { say }

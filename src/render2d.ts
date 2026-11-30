@@ -2,7 +2,7 @@
 import { doorSwing, findWall, pointOnWall, wallDirection } from '../shared/geometry.ts'
 import { footprint, roomCenter } from '../shared/layout.ts'
 import { areaLabel, roomArea } from '../shared/plan.ts'
-import type { CatalogItem, LayoutItem, Opening, Plan } from '../shared/types.ts'
+import type { CatalogItem, Finishes, LayoutItem, Opening, Plan } from '../shared/types.ts'
 import type { Marks } from './marks.ts'
 import { esc } from './dom.ts'
 
@@ -53,12 +53,14 @@ function renderOpening(plan: Plan, o: Opening): string {
   return `<g class="${o.type}" data-opening="${esc(o.id)}">${hole}${shape}</g>`
 }
 
-export function renderPlan(plan: Plan, selected: { wallId?: string | null; roomId?: string | null } = {}): string {
+export function renderPlan(plan: Plan, selected: { wallId?: string | null; roomId?: string | null } = {}, finishes: Finishes = {}): string {
   const rooms = plan.rooms
     .map((r) => {
       const wet = /욕실|화장실|발코니|베란다|다용도/.test(r.name)
       const flags = `${wet ? ' data-wet' : ''}${r.id === selected.roomId ? ' data-selected' : ''}`
-      return `<polygon class="room" data-room="${esc(r.id)}"${flags} points="${r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}"/>`
+      const floor = finishes[r.id]?.floor
+      const paint = floor ? ` style="fill:${esc(floor)}"` : ''
+      return `<polygon class="room" data-room="${esc(r.id)}"${flags}${paint} points="${r.polygon.map((p) => `${p.x},${p.y}`).join(' ')}"/>`
     })
     .join('')
   const walls = plan.walls
