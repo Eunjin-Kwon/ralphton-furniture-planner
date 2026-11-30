@@ -1,11 +1,11 @@
 // 오른쪽 3D 화면. 상태를 읽어 그리기만 하고, 3D에서는 가구를 옮기지 않는다(보기와 클릭).
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { roomCenter } from '../shared/layout.ts'
+import { largestRoom, roomCenter } from '../shared/layout.ts'
 import { roomArea } from '../shared/plan.ts'
 import { $ } from './dom.ts'
 import { marksOf } from './marks.ts'
-import { buildModel, wallpaperPanels, type Box } from './model3d.ts'
+import { buildModel, walkStep, wallpaperPanels, type Box } from './model3d.ts'
 import type { State, Store } from './store.ts'
 import { hideTooltip, showTooltip } from './tooltip.ts'
 
@@ -13,7 +13,7 @@ const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래
 
 export function createView3d(root: HTMLElement, store: Store) {
   root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
-    <div class="view-buttons"><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
+    <div class="view-buttons"><button class="ghost" data-view="person" aria-pressed="false">🚶 사람 시점</button><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
     <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`
   let renderer: THREE.WebGLRenderer
   try {
@@ -55,6 +55,7 @@ export function createView3d(root: HTMLElement, store: Store) {
     sun.color.set(night ? '#8ea6ff' : '#ffffff') // 밤에는 달빛
     sun.intensity = night ? 0.25 : 1.2
     lamps.visible = night
+    for (const top of ceiling.children) ((top as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(night ? '#2a2733' : '#f6f4ef')
     for (const m of glass) {
       m.color.set(night ? '#1d2b63' : '#6fb3e8')
       m.opacity = night ? 0.7 : 0.4
@@ -84,7 +85,7 @@ export function createView3d(root: HTMLElement, store: Store) {
     for (const wall of wallViews) {
       const eye = wall.horizontal ? camera.position.z : camera.position.x
       const mid = wall.horizontal ? center.z : center.x
-      const near = (eye - wall.at) * (mid - wall.at) < 0
+      const near = !person && (eye - wall.at) * (mid - wall.at) < 0
       for (const mesh of wall.meshes) {
         const m = mesh.material as THREE.MeshLambertMaterial
         m.opacity = near ? 0.22 : 1
@@ -94,6 +95,94 @@ export function createView3d(root: HTMLElement, store: Store) {
     renderer.render(scene, camera)
   }
   controls.addEventListener('change', draw)
+
+  // ---- 사람 시점 ----
+  const EYE = 160 // 눈높이(cm)
+  let person = false
+  let yaw = 0
+  let pitch = 0
+  let walls: ReturnType<typeof buildModel>['walls'] = []
+  const ceiling = new THREE.Group()
+  ceiling.visible = false
+  scene.add(ceiling)
+  const held = new Set<string>()
+
+  function look() {
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    draw()
+  }
+  /** 보는 방향 기준으로 앞(forward)·오른쪽(right)으로 걷는다 */
+  function walk(forward: number, right: number) {
+    const dx = -Math.sin(yaw) * forward + Math.cos(yaw) * right
+    const dz = -Math.cos(yaw) * forward - Math.sin(yaw) * right
+    const next = walkStep(walls, camera.position, dx, dz)
+    camera.position.set(next.x, EYE, next.z)
+    draw()
+  }
+  function setPerson(on: boolean) {
+    person = on
+    held.clear()
+    controls.enabled = !on
+    ceiling.visible = on
+    camera.fov = on ? 72 : 45
+    camera.near = on ? 4 : 10
+    camera.updateProjectionMatrix()
+    const button = $<HTMLButtonElement>('[data-view="person"]', root)
+    button.textContent = on ? '🏠 공간 보기' : '🚶 사람 시점'
+    button.setAttribute('aria-pressed', String(on))
+    $('.view-help', root).textContent = on
+      ? '드래그: 둘러보기 · W A S D / 방향키 / 휠: 걷기'
+      : '왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌'
+  }
+  function enterPerson() {
+    const s = store.get()
+    if (!s.plan) return
+    fit()
+    setPerson(true)
+    const room = s.plan.rooms.find((r) => r.id === s.selectedRoomId) ?? largestRoom(s.plan)
+    const c = roomCenter(room)
+    camera.position.set(c.x, EYE, c.y)
+    yaw = 0 // 2D의 위쪽을 바라본다
+    pitch = -0.08
+    look()
+  }
+
+  const MOVES: Record<string, [number, number]> = {
+    KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0],
+    KeyA: [0, -1], ArrowLeft: [0, -1], KeyD: [0, 1], ArrowRight: [0, 1],
+  }
+  let walking = 0
+  const tick = () => {
+    walking = 0
+    if (!person || held.size === 0) return
+    let forward = 0
+    let right = 0
+    for (const code of held) {
+      forward += MOVES[code][0]
+      right += MOVES[code][1]
+    }
+    if (forward || right) walk(forward * 6, right * 6)
+    walking = requestAnimationFrame(tick)
+  }
+  window.addEventListener('keydown', (e) => {
+    const typing = e.target instanceof Element && e.target.closest('input, select, textarea, dialog')
+    if (!person || typing || e.metaKey || e.ctrlKey || e.altKey || !MOVES[e.code]) return
+    e.preventDefault()
+    if (!held.has(e.code)) walk(MOVES[e.code][0] * 12, MOVES[e.code][1] * 12) // 짧게 눌러도 한 걸음
+    held.add(e.code)
+    walking ||= requestAnimationFrame(tick)
+  })
+  window.addEventListener('keyup', (e) => held.delete(e.code))
+  window.addEventListener('blur', () => held.clear())
+  renderer.domElement.addEventListener(
+    'wheel',
+    (e) => {
+      if (!person) return
+      e.preventDefault()
+      walk(-Math.sign(e.deltaY) * 25, 0)
+    },
+    { passive: false },
+  )
 
   /** 화면 칸 크기에 렌더러와 카메라 비율을 맞춘다 */
   function fit() {
@@ -109,6 +198,7 @@ export function createView3d(root: HTMLElement, store: Store) {
 
   let currentView: 'home' | 'top' = 'home'
   function setView(view: 'home' | 'top') {
+    if (person) setPerson(false)
     fit()
     currentView = view
     touched = false
@@ -126,6 +216,14 @@ export function createView3d(root: HTMLElement, store: Store) {
     const model = buildModel(plan, [], s.catalog)
     glass = []
     lamps.clear()
+    walls = model.walls
+    clear(ceiling)
+    for (const room of plan.rooms) {
+      const shape = new THREE.Shape(room.polygon.map((p) => new THREE.Vector2(p.x, p.y)))
+      const top = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: night ? '#2a2733' : '#f6f4ef', side: THREE.DoubleSide }))
+      top.position.y = plan.ceilingHeight
+      ceiling.add(top)
+    }
     // 방마다 천장 가까이에 따뜻한 등과 전구를 하나씩 둔다
     for (const room of plan.rooms) {
       const c = roomCenter(room)
@@ -234,10 +332,16 @@ export function createView3d(root: HTMLElement, store: Store) {
   const canvas = renderer.domElement
   canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, moved: false }
+    if (person) canvas.setPointerCapture(e.pointerId)
     hideTooltip()
   })
   canvas.addEventListener('pointermove', (e) => {
     if (down) {
+      if (person && down.moved) {
+        yaw += e.movementX * 0.005
+        pitch = Math.max(-1.2, Math.min(1.2, pitch + e.movementY * 0.005))
+        look()
+      }
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP) down.moved = true
       return
     }
@@ -260,6 +364,11 @@ export function createView3d(root: HTMLElement, store: Store) {
   root.addEventListener('click', (e) => {
     const view = (e.target as Element).closest<HTMLElement>('[data-view]')?.dataset.view
     if (view === 'home' || view === 'top') setView(view)
+    if (view === 'person') {
+      if (person) setView('home')
+      else enterPerson()
+      ;(e.target as HTMLElement).blur() // 이어서 누른 키가 버튼에 먹히지 않게
+    }
     if (view === 'night') {
       night = !night
       const button = (e.target as Element).closest<HTMLButtonElement>('[data-view]')!
@@ -294,7 +403,7 @@ export function createView3d(root: HTMLElement, store: Store) {
 
   new ResizeObserver(() => {
     if (!store.get().plan) return fit()
-    if (!touched) return setView(currentView)
+    if (!person && !touched) return setView(currentView)
     fit()
     draw()
   }).observe(root)

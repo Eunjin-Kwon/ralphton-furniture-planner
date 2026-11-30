@@ -75,7 +75,11 @@ export function buildModel(plan: Plan, items: LayoutItem[], catalog: CatalogItem
       }
       add(from, to, floor, plan.ceilingHeight)
     }
-    return { id: wall.id, length, thickness: wall.thickness, horizontal, a: wall.a, b: wall.b, boxes }
+    // 창문 자리는 뚫려 보여도 유리라서 지나갈 수 없다
+    const glazed = holes
+      .filter((o) => o.type === 'window')
+      .map((o) => ({ x: o.x, z: o.z, w: horizontal ? o.width : wall.thickness, d: horizontal ? wall.thickness : o.width }))
+    return { id: wall.id, length, thickness: wall.thickness, horizontal, a: wall.a, b: wall.b, boxes, glazed }
   })
 
   const furniture = items.flatMap((item) => {
@@ -136,4 +140,24 @@ export function wallpaperPanels(plan: Plan, walls: ReturnType<typeof buildModel>
         )
     })
   })
+}
+
+const BODY = 18 // 사람 몸의 반지름(cm)
+
+/**
+ * 사람 시점에서 한 걸음. 벽 조각(바닥~눈높이에 걸친 것)에 막히면 못 가고,
+ * x와 z를 따로 시도해 벽을 따라 미끄러진다. 큰 창은 유리가 있어 막는다.
+ */
+export function walkStep(walls: ReturnType<typeof buildModel>['walls'], from: { x: number; z: number }, dx: number, dz: number) {
+  const blocked = (x: number, z: number) =>
+    walls.some((w) => {
+      // 문과 통로만 지나갈 수 있다: 바닥에서 150cm 아래에 걸친 조각이 막는다
+      const solid = w.boxes.filter((b) => b.y - b.h / 2 < 150)
+      if (solid.some((b) => Math.abs(x - b.x) < b.w / 2 + BODY && Math.abs(z - b.z) < b.d / 2 + BODY)) return true
+      return w.glazed.some((g) => Math.abs(x - g.x) < g.w / 2 + BODY && Math.abs(z - g.z) < g.d / 2 + BODY)
+    })
+  const at = { ...from }
+  if (!blocked(at.x + dx, at.z)) at.x += dx
+  if (!blocked(at.x, at.z + dz)) at.z += dz
+  return at
 }
