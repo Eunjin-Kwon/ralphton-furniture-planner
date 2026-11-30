@@ -35,7 +35,16 @@ export interface WindowOpening {
   width: number
 }
 
-export type Opening = DoorOpening | WindowOpening
+/** 미닫이문과 문 없는 통로. 여닫이 범위가 없다. */
+export interface GapOpening {
+  id: string
+  type: 'sliding-door' | 'passage'
+  wall: string
+  t: number
+  width: number
+}
+
+export type Opening = DoorOpening | WindowOpening | GapOpening
 
 /** 방. polygon은 벽 안쪽 바닥 경계를 시계 방향으로 적는다. */
 export interface Room {

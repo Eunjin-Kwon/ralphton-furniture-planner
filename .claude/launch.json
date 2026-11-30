@@ -3,8 +3,8 @@
   "configurations": [
     {
       "name": "dev",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5173", "--strictPort"],
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "[ -d /opt/homebrew/opt/node@24/bin ] && export PATH=/opt/homebrew/opt/node@24/bin:$PATH; exec npm run dev -- --port 5173 --strictPort"],
       "port": 5173
     }
   ]

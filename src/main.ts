@@ -1,17 +1,24 @@
 import './style.css'
+import { api } from './api.ts'
+import { $ } from './dom.ts'
+import { createPanel } from './panel.ts'
+import { createStore } from './store.ts'
 
-// 시작 화면. 이 파일부터 고쳐 나가면 된다.
-const app = document.querySelector<HTMLDivElement>('#app')!
-app.innerHTML = `
-  <h1>가구 배치 시뮬레이터</h1>
-  <p id="health">서버 확인 중…</p>
-`
+$('#app').innerHTML = `
+  <aside id="panel"></aside>
+  <main id="view2d" aria-label="2D 평면도"></main>
+  <section id="view3d" aria-label="3D 시뮬레이터"></section>`
 
-fetch('/api/health')
-  .then((r) => r.json())
-  .then((d: { ok: boolean }) => {
-    document.querySelector('#health')!.textContent = d.ok ? '서버 연결됨' : '서버 응답 이상'
-  })
-  .catch(() => {
-    document.querySelector('#health')!.textContent = '서버에 연결하지 못함'
-  })
+let panel: ReturnType<typeof createPanel> | undefined
+const store = createStore({ saveLayout: api.saveLayout, onError: (e) => panel?.say(`저장 실패: ${e.message}`) })
+panel = createPanel($('#panel'), store)
+
+// 새로고침 직전에 대기 중인 저장을 보낸다
+window.addEventListener('pagehide', () => void store.flush())
+
+async function start() {
+  const [catalog, { plans, lastPlanId }] = await Promise.all([api.catalog(), api.plans()])
+  store.set({ catalog, plans })
+  store.loadPlan(await api.selectPlan(lastPlanId))
+}
+start().catch((e: Error) => panel?.say(e.message))
