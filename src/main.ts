@@ -3,6 +3,7 @@ import { api } from './api.ts'
 import { $ } from './dom.ts'
 import { createPanel } from './panel.ts'
 import { createStore } from './store.ts'
+import { createView2d } from './view2d.ts'
 
 $('#app').innerHTML = `
   <aside id="panel"></aside>
@@ -12,6 +13,7 @@ $('#app').innerHTML = `
 let panel: ReturnType<typeof createPanel> | undefined
 const store = createStore({ saveLayout: api.saveLayout, onError: (e) => panel?.say(`저장 실패: ${e.message}`) })
 panel = createPanel($('#panel'), store)
+createView2d($('#view2d'), store)
 
 // 새로고침 직전에 대기 중인 저장을 보낸다
 window.addEventListener('pagehide', () => void store.flush())
