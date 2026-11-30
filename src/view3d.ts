@@ -2,16 +2,14 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { $ } from './dom.ts'
+import { marksOf } from './marks.ts'
 import { buildModel, type Box } from './model3d.ts'
 import type { State, Store } from './store.ts'
 import { hideTooltip, showTooltip } from './tooltip.ts'
 
-/** 가구에 두를 테두리 색과 툴팁 문장 */
-export type Marks = Map<string, { color: string; lines: string[] }>
-
 const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래그
 
-export function createView3d(root: HTMLElement, store: Store, marksOf: (s: State) => Marks) {
+export function createView3d(root: HTMLElement, store: Store) {
   root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
     <div class="view-buttons"><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
     <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`

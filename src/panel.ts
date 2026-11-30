@@ -2,6 +2,7 @@
 import { scalePlan, wallLength } from '../shared/plan.ts'
 import { api, readImage, type ImageUpload } from './api.ts'
 import { $, esc, paint } from './dom.ts'
+import { createFurniturePanel } from './furniturePanel.ts'
 import type { State, Store } from './store.ts'
 
 type Job = { status: 'idle' } | { status: 'running'; since: number } | { status: 'error'; message: string }
@@ -16,6 +17,7 @@ export function createPanel(root: HTMLElement, store: Store) {
       <div id="convert"></div>
     </section>
     <section><h2>축척 보정</h2><div id="scale"></div></section>
+    <div id="furniture"></div>
     <div id="message" role="status"></div>`
 
   let convert: Job = { status: 'idle' }
@@ -158,6 +160,7 @@ export function createPanel(root: HTMLElement, store: Store) {
   }
 
   store.subscribe(render)
+  createFurniturePanel($('#furniture', root), store, say)
   guard(checkAuth)
   return { say }
 }

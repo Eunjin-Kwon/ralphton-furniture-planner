@@ -52,3 +52,35 @@ select { width: 100%; }
 .view-error { position: absolute; top: 40px; left: 10px; }
 .tooltip { position: fixed; z-index: 30; max-width: 280px; padding: 7px 10px; border-radius: 6px; background: #24292f; color: #fff; font-size: 12px; line-height: 1.6; pointer-events: none; }
 .tooltip[hidden] { display: none; }
+
+/* 가구 */
+.furniture { cursor: grab; }
+.furniture .body { stroke: #4a4a4a; stroke-width: 1.5; fill-opacity: .92; }
+.furniture .front { stroke: #33312e; stroke-width: 4; stroke-linecap: round; opacity: .7; }
+.furniture text { text-anchor: middle; fill: #111; stroke: #fff; stroke-width: 3; paint-order: stroke; pointer-events: none; }
+.furniture[data-selected] .body { stroke: #1f6feb; stroke-width: 5; }
+.furniture[data-level='violation'] .body { stroke: #e5231b; stroke-width: 7; }
+.furniture[data-level='warning'] .body { stroke: #f2b600; stroke-width: 7; }
+.furniture[data-selected][data-level] .body { stroke-dasharray: 14 5; }
+.catalog { list-style: none; margin: 6px 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid #e4e7ea; border-radius: 6px; background: #fff; }
+.catalog li { display: flex; align-items: center; gap: 7px; padding: 4px 7px; border-bottom: 1px solid #f0f2f4; }
+.catalog i { width: 12px; height: 12px; border: 1px solid #0003; border-radius: 3px; flex: none; }
+.catalog span { flex: 1; min-width: 0; }
+.catalog small { display: block; color: #8b949e; }
+.catalog button { padding: 3px 8px; }
+.preview-note { color: #9a6700; font-weight: 600; }
+.row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.popover { position: fixed; z-index: 20; width: 280px; padding: 12px; border: 1px solid #d0d7de; border-radius: 10px; background: #fff; box-shadow: 0 8px 28px #0003; }
+.popover[hidden] { display: none; }
+.popover header { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.popover header button { padding: 1px 7px; }
+.popover dl { display: grid; grid-template-columns: 44px 1fr; gap: 4px 8px; margin: 10px 0; }
+.popover dt { color: #6a737d; }
+.popover dd { margin: 0; }
+.popover input { width: 90px; }
+.rules { margin: 8px 0 0; padding: 8px 8px 8px 24px; border-radius: 6px; }
+.rules.violation { background: #ffebe9; color: #8f1117; }
+.rules.warning { background: #fff8c5; color: #6f4e00; }
+dialog { width: 360px; border: 1px solid #d0d7de; border-radius: 10px; }
+dialog::backdrop { background: #0006; }
+dialog label { display: grid; grid-template-columns: 80px 1fr; align-items: center; gap: 8px; margin: 6px 0; }

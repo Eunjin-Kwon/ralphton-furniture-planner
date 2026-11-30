@@ -1,7 +1,9 @@
 // 도면과 가구를 SVG 글자로 만든다. 좌표 단위는 cm이고, 화면 크기 맞춤은 viewBox가 한다.
 import { doorSwing, findWall, pointOnWall, wallDirection } from '../shared/geometry.ts'
+import { footprint, roomCenter } from '../shared/layout.ts'
 import { areaLabel, roomArea } from '../shared/plan.ts'
-import type { Opening, Plan, Room } from '../shared/types.ts'
+import type { CatalogItem, LayoutItem, Opening, Plan } from '../shared/types.ts'
+import type { Marks } from './marks.ts'
 import { esc } from './dom.ts'
 
 export function planViewBox(plan: Plan) {
@@ -12,13 +14,6 @@ export function planViewBox(plan: Plan) {
   const x = Math.min(...xs) - pad
   const y = Math.min(...ys) - pad
   return { x, y, width: Math.max(...xs) + pad - x, height: Math.max(...ys) + pad - y }
-}
-
-/** 방 이름표를 놓을 자리(방의 가운데) */
-export function roomCenter(room: Room) {
-  const xs = room.polygon.map((p) => p.x)
-  const ys = room.polygon.map((p) => p.y)
-  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }
 }
 
 const n = (v: number) => Math.round(v * 100) / 100
@@ -87,4 +82,36 @@ export function renderPlan(plan: Plan, selected: { wallId?: string | null; roomI
     })
     .join('')
   return rooms + walls + openings + labels
+}
+
+/** 가구: 바닥 직사각형, 정면 표시선, 이름. 위반·주의 가구는 테두리 색을 바꾼다 */
+export function renderFurniture(items: LayoutItem[], catalog: CatalogItem[], marks: Marks, selectedId: string | null): string {
+  // 러그처럼 낮은 가구를 먼저 그려 다른 가구 아래에 깔리게 한다
+  const known = items.flatMap((item) => {
+    const spec = catalog.find((c) => c.id === item.catalogId)
+    return spec ? [{ item, spec }] : []
+  })
+  known.sort((a, b) => a.spec.height - b.spec.height)
+  return known
+    .map(({ item, spec }) => {
+      const r = footprint(item, spec)
+      const w = r.x2 - r.x1
+      const h = r.y2 - r.y1
+      // 회전 0은 아래, 90은 왼쪽, 180은 위, 270은 오른쪽이 정면
+      const inset = 5
+      const front = {
+        0: [r.x1 + inset, r.y2 - inset, r.x2 - inset, r.y2 - inset],
+        90: [r.x1 + inset, r.y1 + inset, r.x1 + inset, r.y2 - inset],
+        180: [r.x1 + inset, r.y1 + inset, r.x2 - inset, r.y1 + inset],
+        270: [r.x2 - inset, r.y1 + inset, r.x2 - inset, r.y2 - inset],
+      }[item.rotation]
+      const mark = marks.get(item.id)
+      const flags = `${mark ? ` data-level="${mark.level}"` : ''}${item.id === selectedId ? ' data-selected' : ''}`
+      const size = Math.max(10, Math.min(18, w / Math.max(3, spec.name.length)))
+      return `<g class="furniture" data-item="${esc(item.id)}"${flags}>
+        <rect class="body" x="${n(r.x1)}" y="${n(r.y1)}" width="${n(w)}" height="${n(h)}" fill="${esc(spec.color)}"/>
+        <line class="front" x1="${n(front[0])}" y1="${n(front[1])}" x2="${n(front[2])}" y2="${n(front[3])}"/>
+        <text x="${n(item.x)}" y="${n(item.y + size / 3)}" font-size="${n(size)}">${esc(spec.name)}</text></g>`
+    })
+    .join('')
 }
