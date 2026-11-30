@@ -36,7 +36,8 @@ export function createPopover(store: Store) {
 
   // 키보드: R 회전, Delete(맥은 Backspace) 삭제, Esc 닫기
   window.addEventListener('keydown', (e) => {
-    if ((e.target as Element).closest('input, select, textarea, dialog') || e.metaKey || e.ctrlKey || e.altKey) return
+    const typing = e.target instanceof Element && e.target.closest('input, select, textarea, dialog')
+    if (typing || e.metaKey || e.ctrlKey || e.altKey) return
     const s = store.get()
     const item = s.items.find((i) => i.id === s.selectedId)
     if (e.key === 'Escape') close()

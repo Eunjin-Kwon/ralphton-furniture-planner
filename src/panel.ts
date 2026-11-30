@@ -3,6 +3,7 @@ import { scalePlan, wallLength } from '../shared/plan.ts'
 import { api, readImage, type ImageUpload } from './api.ts'
 import { $, esc, paint } from './dom.ts'
 import { createFurniturePanel } from './furniturePanel.ts'
+import { marksOf } from './marks.ts'
 import type { State, Store } from './store.ts'
 
 type Job = { status: 'idle' } | { status: 'running'; since: number } | { status: 'error'; message: string }
@@ -17,6 +18,7 @@ export function createPanel(root: HTMLElement, store: Store) {
       <div id="convert"></div>
     </section>
     <section><h2>축척 보정</h2><div id="scale"></div></section>
+    <section><h2>위반·주의</h2><div id="violations"></div></section>
     <div id="furniture"></div>
     <div id="message" role="status"></div>`
 
@@ -101,6 +103,12 @@ export function createPanel(root: HTMLElement, store: Store) {
     if (action === 'login') login()
     if (action === 'recheck') guard(checkAuth)
     if (action === 'retry' && lastImage) upload(lastImage)
+    if (action === 'focus') {
+      // 목록에서 누른 가구를 선택하고 정보창을 그 줄 옆에 띄운다
+      const row = (e.target as Element).closest<HTMLElement>('[data-id]')!
+      const box = row.getBoundingClientRect()
+      store.set({ selectedId: row.dataset.id!, anchor: { x: box.right, y: box.top } })
+    }
   })
   root.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement
@@ -155,6 +163,17 @@ export function createPanel(root: HTMLElement, store: Store) {
              <input name="length" type="number" min="1" step="1" required placeholder="실제 길이(cm)" aria-label="실제 길이(cm)">
              <button>적용</button></form>`
           : '<p class="muted">2D 도면에서 벽을 클릭하면 실제 길이를 넣을 수 있어요.</p>',
+    )
+    const marks = marksOf(s)
+    const nameOf = (id: string) => s.catalog.find((c) => c.id === s.items.find((i) => i.id === id)?.catalogId)?.name ?? id
+    paint(
+      $('#violations', root),
+      marks.size === 0
+        ? '<p class="muted">어긴 규칙이 없어요.</p>'
+        : `<ul class="violations">${[...marks]
+            .sort(([, a], [, b]) => (a.level === b.level ? 0 : a.level === 'violation' ? -1 : 1))
+            .map(([id, m]) => `<li class="${m.level}" data-action="focus" data-id="${esc(id)}" tabindex="0"><b>${esc(nameOf(id))}</b>${m.lines.map((l) => `<span>${esc(l)}</span>`).join('')}</li>`)
+            .join('')}</ul>`,
     )
     paint($('#message', root), message ? `<p class="muted">${esc(message)}</p>` : '')
   }
