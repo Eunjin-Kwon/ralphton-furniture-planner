@@ -12,7 +12,13 @@ import { hideTooltip, showTooltip } from './tooltip.ts'
 
 const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래그
 
-export function createView3d(root: HTMLElement, store: Store) {
+export interface Walker {
+  x: number
+  y: number
+  yaw: number
+}
+
+export function createView3d(root: HTMLElement, store: Store, onWalk: (walker: Walker | null) => void = () => {}) {
   root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
     <div class="view-buttons"><button class="ghost" data-view="carol">🎄 캐럴</button><button class="ghost" data-view="person" aria-pressed="false">🚶 사람 시점</button><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">↺ 시점 초기화</button></div>
     <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`
@@ -98,6 +104,12 @@ export function createView3d(root: HTMLElement, store: Store) {
     renderer.render(scene, camera)
   }
   controls.addEventListener('change', draw)
+  // 손을 떼면 서서히 멈추고, 회전·이동·줌을 느리게 한다
+  controls.enableDamping = true
+  controls.dampingFactor = 0.08
+  controls.rotateSpeed = 0.55
+  controls.panSpeed = 0.6
+  controls.zoomSpeed = 0.5
 
   // ---- 사람 시점 ----
   const EYE = 160 // 눈높이(cm)
@@ -110,8 +122,15 @@ export function createView3d(root: HTMLElement, store: Store) {
   scene.add(ceiling)
   const held = new Set<string>()
 
+  // 목표값을 정해 두고, 화면은 매 프레임 조금씩 따라간다
+  let aimYaw = 0
+  let aimPitch = 0
+  const speed = { forward: 0, right: 0 }
+  let glide = 0 // 휠로 밀어 둔, 아직 걷지 않은 거리
+
   function look() {
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    onWalk({ x: camera.position.x, y: camera.position.z, yaw })
     draw()
   }
   /** 보는 방향 기준으로 앞(forward)·오른쪽(right)으로 걷는다 */
@@ -120,11 +139,12 @@ export function createView3d(root: HTMLElement, store: Store) {
     const dz = -Math.cos(yaw) * forward - Math.sin(yaw) * right
     const next = walkStep(walls, camera.position, dx, dz)
     camera.position.set(next.x, EYE, next.z)
-    draw()
   }
   function setPerson(on: boolean) {
     person = on
     held.clear()
+    speed.forward = speed.right = glide = 0
+    if (!on) onWalk(null)
     controls.enabled = !on
     ceiling.visible = on
     camera.fov = on ? 72 : 45
@@ -145,8 +165,8 @@ export function createView3d(root: HTMLElement, store: Store) {
     const room = s.plan.rooms.find((r) => r.id === s.selectedRoomId) ?? largestRoom(s.plan)
     const c = roomCenter(room)
     camera.position.set(c.x, EYE, c.y)
-    yaw = 0 // 2D의 위쪽을 바라본다
-    pitch = -0.08
+    yaw = aimYaw = 0 // 2D의 위쪽을 바라본다
+    pitch = aimPitch = -0.08
     look()
   }
 
@@ -154,26 +174,43 @@ export function createView3d(root: HTMLElement, store: Store) {
     KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0],
     KeyA: [0, -1], ArrowLeft: [0, -1], KeyD: [0, 1], ArrowRight: [0, 1],
   }
-  let walking = 0
-  const tick = () => {
-    walking = 0
-    if (!person || held.size === 0) return
+  const WALK_SPEED = 150 // 초당 cm
+  let before = performance.now()
+  /** 매 프레임: 둘러보기 시점은 감속을 이어 가고, 사람 시점은 목표를 부드럽게 따라간다 */
+  function frame(now: number) {
+    requestAnimationFrame(frame)
+    const dt = Math.min(0.05, (now - before) / 1000)
+    before = now
+    if (!person) {
+      controls.update()
+      return
+    }
     let forward = 0
     let right = 0
     for (const code of held) {
       forward += MOVES[code][0]
       right += MOVES[code][1]
     }
-    if (forward || right) walk(forward * 6, right * 6)
-    walking = requestAnimationFrame(tick)
+    const ease = 1 - Math.exp(-dt * 7)
+    speed.forward += (Math.sign(forward) * WALK_SPEED - speed.forward) * ease
+    speed.right += (Math.sign(right) * WALK_SPEED - speed.right) * ease
+    const pushed = glide * ease
+    glide -= pushed
+    const turn = 1 - Math.exp(-dt * 14)
+    const turning = Math.abs(aimYaw - yaw) + Math.abs(aimPitch - pitch) > 0.0005
+    const moving = Math.abs(speed.forward) + Math.abs(speed.right) > 1 || Math.abs(pushed) > 0.05
+    if (!turning && !moving) return
+    yaw += (aimYaw - yaw) * turn
+    pitch += (aimPitch - pitch) * turn
+    if (moving) walk(speed.forward * dt + pushed, speed.right * dt)
+    look()
   }
+  requestAnimationFrame(frame)
   window.addEventListener('keydown', (e) => {
     const typing = e.target instanceof Element && e.target.closest('input, select, textarea, dialog')
     if (!person || typing || e.metaKey || e.ctrlKey || e.altKey || !MOVES[e.code]) return
     e.preventDefault()
-    if (!held.has(e.code)) walk(MOVES[e.code][0] * 12, MOVES[e.code][1] * 12) // 짧게 눌러도 한 걸음
     held.add(e.code)
-    walking ||= requestAnimationFrame(tick)
   })
   window.addEventListener('keyup', (e) => held.delete(e.code))
   window.addEventListener('blur', () => held.clear())
@@ -182,7 +219,8 @@ export function createView3d(root: HTMLElement, store: Store) {
     (e) => {
       if (!person) return
       e.preventDefault()
-      walk(-Math.sign(e.deltaY) * 25, 0)
+      // 휠 한 번의 크기에 비례하되 한꺼번에 멀리 가지 않게 제한한다
+      glide = Math.max(-120, Math.min(120, glide - e.deltaY * 0.25))
     },
     { passive: false },
   )
@@ -207,7 +245,10 @@ export function createView3d(root: HTMLElement, store: Store) {
     const distance = radius / Math.tan((camera.fov * Math.PI) / 360) / Math.min(1, camera.aspect)
     controls.target.copy(center)
     camera.position.set(center.x, distance * 0.98, center.z + distance * 0.7)
+    // 남아 있는 감속 움직임을 지운 뒤 시점을 고정한다
+    controls.enableDamping = false
     controls.update()
+    controls.enableDamping = true
     draw()
   }
 
@@ -354,9 +395,8 @@ export function createView3d(root: HTMLElement, store: Store) {
   canvas.addEventListener('pointermove', (e) => {
     if (down) {
       if (person && down.moved) {
-        yaw += e.movementX * 0.005
-        pitch = Math.max(-1.2, Math.min(1.2, pitch + e.movementY * 0.005))
-        look()
+        aimYaw += e.movementX * 0.0032
+        aimPitch = Math.max(-1.2, Math.min(1.2, aimPitch + e.movementY * 0.0032))
       }
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > CLICK_SLOP) down.moved = true
       return

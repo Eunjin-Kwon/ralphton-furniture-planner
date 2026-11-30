@@ -11,7 +11,7 @@ const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래
 export function createView2d(root: HTMLElement, store: Store) {
   root.innerHTML = `<div class="view-title">2D 평면도</div>
     <div class="view-help">끌어서 이동 · R: 90도 회전 · Delete: 삭제 · 방/벽 클릭: 선택</div>
-    <svg id="svg2d" preserveAspectRatio="xMidYMid meet"><g id="layer-plan"></g><g id="layer-furniture"></g></svg>`
+    <svg id="svg2d" preserveAspectRatio="xMidYMid meet"><g id="layer-plan"></g><g id="layer-furniture"></g><g id="layer-walker"></g></svg>`
   const svg = $<SVGSVGElement>('#svg2d', root)
 
   /** 화면 좌표(px) → 도면 좌표(cm) */
@@ -73,4 +73,14 @@ export function createView2d(root: HTMLElement, store: Store) {
     paint($('#layer-furniture', root), renderFurniture(s.items, s.catalog, marksOf(s), s.selectedId))
   }
   store.subscribe(render)
+
+  return {
+    /** 3D 사람 시점의 위치와 보는 방향을 평면도에 표시한다. null이면 지운다 */
+    setWalker(walker: { x: number; y: number; yaw: number } | null) {
+      $('#layer-walker', root).innerHTML = walker
+        ? `<g class="walker" transform="translate(${walker.x.toFixed(1)} ${walker.y.toFixed(1)}) rotate(${((-walker.yaw * 180) / Math.PI).toFixed(1)})">
+            <path class="sight" d="M 0 0 L -60 -100 A 117 117 0 0 1 60 -100 Z"/><circle r="22"/><path class="nose" d="M -9 -4 L 0 -17 L 9 -4"/></g>`
+        : ''
+    },
+  }
 }

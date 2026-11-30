@@ -21,8 +21,8 @@ $('#app').innerHTML = `
 let panel: ReturnType<typeof createPanel> | undefined
 const store = createStore({ saveLayout: api.saveLayout, onError: (e) => panel?.say(`저장 실패: ${e.message}`) })
 panel = createPanel($('#panel'), store)
-createView2d($('#view2d'), store)
-createView3d($('#view3d'), store)
+const view2d = createView2d($('#view2d'), store)
+createView3d($('#view3d'), store, view2d.setWalker)
 createPopover(store)
 createChat(store)
 
