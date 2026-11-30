@@ -89,6 +89,12 @@ export function createStore(persist: Persist) {
       scheduleSave(items, finishes)
       set({ items, finishes, selectedId: null, anchor: null })
     },
+    /** 지금 도면을 처음 상태(가구 없음, 기본 벽지·바닥)로 비운다. 예시를 보는 중에는 하지 않는다 */
+    reset() {
+      if (state.preview) return
+      scheduleSave([], {})
+      set({ items: [], finishes: {}, selectedId: null, anchor: null })
+    },
     updateItem(id: string, patch: Partial<LayoutItem>) {
       setItems(state.items.map((i) => (i.id === id ? { ...i, ...patch } : i)))
     },

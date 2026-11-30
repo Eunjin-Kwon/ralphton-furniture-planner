@@ -12,7 +12,8 @@ export function createDecorPanel(root: HTMLElement, store: Store, say: (text: st
     <section><h2>벽지·바닥</h2><p class="muted" id="decor-target"></p><div id="swatches"></div></section>
     <section><h2>내 배치 저장</h2>
       <form id="save-form"><input name="name" maxlength="40" placeholder="예: 아기 방 1안" aria-label="저장 이름"><button>저장</button></form>
-      <div id="saves"></div></section>`
+      <div id="saves"></div>
+      <button type="button" class="danger reset" data-decor="reset">🗑 처음 상태로 비우기</button></section>`
   let saves: Save[] = []
   let loadedFor = ''
 
@@ -30,6 +31,12 @@ export function createDecorPanel(root: HTMLElement, store: Store, say: (text: st
     if (el.dataset.decor === 'floor' || el.dataset.decor === 'wall') {
       const rooms = s.selectedRoomId ? [s.selectedRoomId] : s.plan.rooms.map((r) => r.id)
       store.setFinish(rooms, { [el.dataset.decor]: el.dataset.color })
+    }
+    if (el.dataset.decor === 'reset') {
+      if (window.confirm('지금 도면의 가구를 모두 치우고 벽지·바닥도 처음으로 돌릴까요? 저장해 둔 배치는 남아요.')) {
+        store.reset()
+        say('빈 상태로 돌렸어요.')
+      }
     }
     if (el.dataset.decor === 'load') {
       const save = saves.find((x) => x.id === el.dataset.id)
@@ -68,6 +75,7 @@ export function createDecorPanel(root: HTMLElement, store: Store, say: (text: st
         .join('')}</div>`
     paint($('#swatches', root), row('floor', '바닥', FLOORS) + row('wall', '벽지', WALLS))
     root.querySelectorAll<HTMLInputElement | HTMLButtonElement>('#save-form input, #save-form button').forEach((el) => (el.disabled = !!s.preview))
+    $<HTMLButtonElement>('[data-decor="reset"]', root).disabled = !!s.preview || (s.items.length === 0 && Object.keys(s.finishes).length === 0)
     paint(
       $('#saves', root),
       s.preview

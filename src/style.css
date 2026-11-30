@@ -168,3 +168,5 @@ button.swatch[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--accent); }
 .walker .sight { fill: #4f46e533; }
 .walker circle { fill: #4f46e5; stroke: #fff; stroke-width: 5; }
 .walker .nose { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+
+button.reset { width: 100%; margin-top: 10px; }
