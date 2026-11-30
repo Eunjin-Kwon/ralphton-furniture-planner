@@ -52,6 +52,9 @@ function hitsSwing(plan: Plan, door: DoorOpening, r: Rect): boolean {
   return a2 > a1 + EPS && b2 > b1 + EPS && Math.hypot(a1, b1) < s.radius - EPS
 }
 
+/** 직사각형이 어느 문의 여닫이 자리에든 걸치는가 */
+export const doorSwingHits = (plan: Plan, r: Rect) => plan.openings.some((o) => o.type === 'door' && hitsSwing(plan, o, r))
+
 /**
  * 창문 앞 직사각형들. 벽 중심선에서 from만큼 떨어진 곳부터 to까지, 방이 있는 쪽으로.
  * 양쪽에 방이 있으면 두 개가 나온다.

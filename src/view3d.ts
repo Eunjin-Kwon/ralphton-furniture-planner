@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { largestRoom, roomCenter } from '../shared/layout.ts'
 import { roomArea } from '../shared/plan.ts'
+import { findDecorSpot, type DecorSpot } from '../shared/decorSpot.ts'
 import { $ } from './dom.ts'
 import { createDecoration, floatNote, toggleCarol } from './christmas.ts'
 import { marksOf } from './marks.ts'
@@ -254,8 +255,6 @@ export function createView3d(root: HTMLElement, store: Store, onWalk: (walker: W
 
   function buildHouse(s: State) {
     clear(house)
-    clear(xmas)
-    xmas.add(createDecoration(s.plan!))
     const plan = s.plan!
     const model = buildModel(plan, [], s.catalog)
     glass = []
@@ -329,7 +328,12 @@ export function createView3d(root: HTMLElement, store: Store, onWalk: (walker: W
     applyLight()
   }
 
+  let spot: DecorSpot | null = null
   function buildFurniture(s: State) {
+    // 가구가 트리 자리에 오면 빈자리로 옮긴다
+    spot = findDecorSpot(s.plan!, s.items, s.catalog, spot)
+    clear(xmas)
+    if (spot) xmas.add(createDecoration(spot))
     clear(furniture)
     const marks = marksOf(s)
     for (const f of buildModel(s.plan!, s.items, s.catalog).furniture) {
@@ -448,6 +452,7 @@ export function createView3d(root: HTMLElement, store: Store, onWalk: (walker: W
   function render(s: State) {
     if (!s.plan) return
     const planChanged = s.plan !== shownPlan
+    if (planChanged) spot = null
     if (planChanged || s.finishes !== shownFinishes) buildHouse(s)
     shownFinishes = s.finishes
     // 가구와 상관없는 변경에는 다시 만들지 않는다

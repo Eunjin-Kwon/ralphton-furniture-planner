@@ -1,15 +1,11 @@
 // 크리스마스 장식: 거실의 트리와 은색 종, 종을 누르면 캐럴과 음표
 import * as THREE from 'three'
-import type { Plan } from '../shared/types.ts'
-import { largestRoom } from '../shared/layout.ts'
+import type { DecorSpot } from '../shared/decorSpot.ts'
 
-export function createDecoration(plan: Plan) {
-  const room = plan.rooms.find((r) => r.name.includes('거실')) ?? largestRoom(plan)
-  const xs = room.polygon.map((p) => p.x)
-  const ys = room.polygon.map((p) => p.y)
+export function createDecoration(spot: DecorSpot) {
   const group = new THREE.Group()
-  // 거실 아래쪽 왼편 구석
-  group.position.set(Math.min(...xs) + 70, 0, Math.max(...ys) - 80)
+  group.position.set(spot.x, 0, spot.y)
+  group.scale.setScalar(spot.scale)
   const add = (geometry: THREE.BufferGeometry, color: string, x: number, y: number, z: number, glow = false) => {
     const mesh = new THREE.Mesh(geometry, glow ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }))
     mesh.position.set(x, y, z)
@@ -25,14 +21,14 @@ export function createDecoration(plan: Plan) {
     const radius = 52 - i * 2.2
     add(new THREE.SphereGeometry(4.5, 10, 8), colors[i % 3], Math.cos(i * 2.4) * radius, y, Math.sin(i * 2.4) * radius, true)
   }
-  // 은색 종: 누르기 쉽게 조금 크게
+  // 은색 종
   const silver = '#d9dde3'
   const bell = [
-    add(new THREE.CylinderGeometry(10, 24, 34, 20), silver, 85, 52, 0),
-    add(new THREE.SphereGeometry(10, 16, 12), silver, 85, 70, 0),
-    add(new THREE.TorusGeometry(26, 3, 10, 24).rotateX(Math.PI / 2), '#f3f5f8', 85, 36, 0),
-    add(new THREE.SphereGeometry(7, 12, 10), '#aeb4bd', 85, 28, 0),
-    add(new THREE.CylinderGeometry(3, 3, 28, 8), '#b11d2a', 85, 14, 0),
+    add(new THREE.CylinderGeometry(6, 14, 20, 20), silver, 74, 32, 0),
+    add(new THREE.SphereGeometry(6, 16, 12), silver, 74, 43, 0),
+    add(new THREE.TorusGeometry(15, 2, 10, 24).rotateX(Math.PI / 2), '#f3f5f8', 74, 22, 0),
+    add(new THREE.SphereGeometry(4, 12, 10), '#aeb4bd', 74, 18, 0),
+    add(new THREE.CylinderGeometry(2, 2, 18, 8), '#b11d2a', 74, 9, 0),
   ]
   bell.forEach((m) => (m.userData.bell = true))
   return group
