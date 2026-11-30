@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { largestRoom, roomCenter } from '../shared/layout.ts'
 import { roomArea } from '../shared/plan.ts'
 import { $ } from './dom.ts'
+import { createDecoration, floatNote, toggleCarol } from './christmas.ts'
 import { marksOf } from './marks.ts'
 import { buildModel, walkStep, wallpaperPanels, type Box } from './model3d.ts'
 import type { State, Store } from './store.ts'
@@ -13,7 +14,7 @@ const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래
 
 export function createView3d(root: HTMLElement, store: Store) {
   root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
-    <div class="view-buttons"><button class="ghost" data-view="person" aria-pressed="false">🚶 사람 시점</button><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">↺ 시점 초기화</button></div>
+    <div class="view-buttons"><button class="ghost" data-view="carol">🎄 캐럴</button><button class="ghost" data-view="person" aria-pressed="false">🚶 사람 시점</button><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">↺ 시점 초기화</button></div>
     <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`
   let renderer: THREE.WebGLRenderer
   try {
@@ -43,6 +44,8 @@ export function createView3d(root: HTMLElement, store: Store) {
   const furniture = new THREE.Group()
   const lamps = new THREE.Group() // 밤에 켜는 실내등
   scene.add(house, furniture, lamps)
+  const xmas = new THREE.Group() // 크리스마스 장식
+  scene.add(xmas)
   let night = false
   let glass: THREE.MeshLambertMaterial[] = []
 
@@ -210,6 +213,8 @@ export function createView3d(root: HTMLElement, store: Store) {
 
   function buildHouse(s: State) {
     clear(house)
+    clear(xmas)
+    xmas.add(createDecoration(s.plan!))
     const plan = s.plan!
     const model = buildModel(plan, [], s.catalog)
     glass = []
@@ -326,6 +331,19 @@ export function createView3d(root: HTMLElement, store: Store) {
     while (node && !node.userData.itemId) node = node.parent
     return node?.userData.itemId ?? null
   }
+  const onBell = (e: PointerEvent) => {
+    const r = renderer.domElement.getBoundingClientRect()
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera)
+    return !!ray.intersectObjects(xmas.children, true)[0]?.object.userData.bell
+  }
+  /** 캐럴을 켜고 끈다. 음표는 누른 자리(없으면 3D 아래 가운데)에서 날아오른다 */
+  function carol(x?: number, y?: number) {
+    const r = root.getBoundingClientRect()
+    toggleCarol(
+      () => floatNote(x ?? r.x + r.width / 2, y ?? r.y + r.height * 0.7),
+      (playing) => ($('[data-view="carol"]', root).textContent = playing ? '⏹ 캐럴 끄기' : '🎄 캐럴'),
+    )
+  }
   let down: { x: number; y: number; moved: boolean } | null = null
   const canvas = renderer.domElement
   canvas.addEventListener('pointerdown', (e) => {
@@ -344,7 +362,7 @@ export function createView3d(root: HTMLElement, store: Store) {
       return
     }
     const id = pick(e)
-    canvas.style.cursor = id ? 'pointer' : 'grab'
+    canvas.style.cursor = id || onBell(e) ? 'pointer' : 'grab'
     const mark = id ? marksOf(store.get()).get(id) : undefined
     if (mark) showTooltip(mark.lines, e.clientX, e.clientY)
     else hideTooltip()
@@ -355,6 +373,10 @@ export function createView3d(root: HTMLElement, store: Store) {
     const start = down
     down = null
     if (!start || start.moved || e.button !== 0 || e.target !== canvas) return
+    if (onBell(e)) {
+      for (let i = 0; i < 4; i++) setTimeout(() => floatNote(e.clientX, e.clientY), i * 120)
+      return carol(e.clientX, e.clientY)
+    }
     const id = pick(e)
     store.set({ selectedId: id, anchor: id ? { x: e.clientX, y: e.clientY } : null })
   })
@@ -362,6 +384,7 @@ export function createView3d(root: HTMLElement, store: Store) {
   root.addEventListener('click', (e) => {
     const view = (e.target as Element).closest<HTMLElement>('[data-view]')?.dataset.view
     if (view === 'home') resetView()
+    if (view === 'carol') carol()
     if (view === 'person') {
       if (person) resetView()
       else enterPerson()
