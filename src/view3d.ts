@@ -13,7 +13,7 @@ const CLICK_SLOP = 4 // 이보다 많이 움직이면 클릭이 아니라 드래
 
 export function createView3d(root: HTMLElement, store: Store) {
   root.innerHTML = `<div class="view-title">3D 시뮬레이터</div>
-    <div class="view-buttons"><button class="ghost" data-view="person" aria-pressed="false">🚶 사람 시점</button><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">처음 시점</button><button class="ghost" data-view="top">위에서 보기</button></div>
+    <div class="view-buttons"><button class="ghost" data-view="person" aria-pressed="false">🚶 사람 시점</button><button class="ghost" data-view="night" aria-pressed="false">🌙 밤</button><button class="ghost" data-view="home">↺ 시점 초기화</button></div>
     <div class="view-help">왼쪽/가운데 드래그: 회전 · 오른쪽 또는 Shift+드래그: 이동 · 휠: 줌</div>`
   let renderer: THREE.WebGLRenderer
   try {
@@ -196,16 +196,14 @@ export function createView3d(root: HTMLElement, store: Store) {
   let touched = false
   controls.addEventListener('start', () => (touched = true))
 
-  let currentView: 'home' | 'top' = 'home'
-  function setView(view: 'home' | 'top') {
+  /** 비스듬히 위에서 내려다보는 처음 시점으로 되돌린다 */
+  function resetView() {
     if (person) setPerson(false)
     fit()
-    currentView = view
     touched = false
     const distance = radius / Math.tan((camera.fov * Math.PI) / 360) / Math.min(1, camera.aspect)
     controls.target.copy(center)
-    if (view === 'top') camera.position.set(center.x, distance * 1.15, center.z + 1) // 화면 위쪽이 2D의 위쪽
-    else camera.position.set(center.x, distance * 0.98, center.z + distance * 0.7)
+    camera.position.set(center.x, distance * 0.98, center.z + distance * 0.7)
     controls.update()
     draw()
   }
@@ -363,9 +361,9 @@ export function createView3d(root: HTMLElement, store: Store) {
 
   root.addEventListener('click', (e) => {
     const view = (e.target as Element).closest<HTMLElement>('[data-view]')?.dataset.view
-    if (view === 'home' || view === 'top') setView(view)
+    if (view === 'home') resetView()
     if (view === 'person') {
-      if (person) setView('home')
+      if (person) resetView()
       else enterPerson()
       ;(e.target as HTMLElement).blur() // 이어서 누른 키가 버튼에 먹히지 않게
     }
@@ -397,13 +395,13 @@ export function createView3d(root: HTMLElement, store: Store) {
     const switched = shownPlanId !== s.planId
     shownPlan = s.plan
     shownPlanId = s.planId
-    if (switched) setView('home')
+    if (switched) resetView()
     else draw()
   }
 
   new ResizeObserver(() => {
     if (!store.get().plan) return fit()
-    if (!person && !touched) return setView(currentView)
+    if (!person && !touched) return resetView()
     fit()
     draw()
   }).observe(root)
