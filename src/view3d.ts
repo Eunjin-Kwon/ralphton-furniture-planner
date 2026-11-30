@@ -24,7 +24,7 @@ export function createView3d(root: HTMLElement, store: Store) {
   root.prepend(renderer.domElement)
 
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#e9ecef')
+  scene.background = new THREE.Color('#eef2f8')
   scene.add(new THREE.HemisphereLight('#ffffff', '#8d8576', 2.2))
   const sun = new THREE.DirectionalLight('#ffffff', 1.2)
   sun.position.set(400, 900, 600)

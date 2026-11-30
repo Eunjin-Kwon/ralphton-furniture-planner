@@ -1,4 +1,5 @@
 // 서버 API 호출 모음. 실패하면 서버가 보낸 한국어 이유를 담아 던진다.
+import type { ChatResult } from '../shared/chat.ts'
 import type { ProductDraft } from '../shared/product.ts'
 import type { CatalogItem, Layout, Plan } from '../shared/types.ts'
 
@@ -42,6 +43,7 @@ export const api = {
   sample: (name: string) => call<{ plan: Plan; layout: Layout }>('GET', `samples/${name}`),
   catalog: () => call<CatalogItem[]>('GET', 'catalog'),
   readProduct: (image: ImageUpload) => call<ProductDraft>('POST', 'product-draft', image),
+  chat: (body: { plan: Plan; items: Layout['items']; message: string }) => call<ChatResult>('POST', 'chat', body),
   addProduct: (draft: ProductDraft) => call<CatalogItem>('POST', 'products', draft),
 }
 

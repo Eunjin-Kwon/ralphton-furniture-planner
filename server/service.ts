@@ -2,6 +2,7 @@
 // 사용자가 만든 파일은 모두 storage/ 에 쓰고, data/ 와 samples/ 의 원본은 읽기만 한다.
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { arrangeByChat } from '../shared/chat.ts'
 import { validatePlan } from '../shared/plan.ts'
 import { createProductItem, toDraft } from '../shared/product.ts'
 import type { CatalogItem, Layout, Plan } from '../shared/types.ts'
@@ -15,6 +16,7 @@ export interface ServiceDeps {
   startLogin: () => void
   convertPlan: (image: ImageInput) => Promise<unknown>
   convertProduct: (image: ImageInput) => Promise<unknown>
+  arrange?: (prompt: string) => Promise<unknown>
 }
 
 export class UserError extends Error {}
@@ -152,6 +154,16 @@ export function createService(deps: ServiceDeps) {
     async readProduct(image: ImageInput) {
       await requireImage(image)
       return toDraft(await deps.convertProduct(image))
+    },
+
+    /** 말로 가구 배치. 저장은 화면이 한다(데이터 원본을 거친다) */
+    async chat(body: { plan?: unknown; items?: unknown; message?: unknown }) {
+      const message = typeof body.message === 'string' ? body.message.trim() : ''
+      if (!message || message.length > 500) throw new UserError('요청을 1~500자로 적어 주세요')
+      const plan = validatePlan(body.plan)
+      const { items } = checkLayout('chat', { items: body.items })
+      if (!(await deps.authStatus()).loggedIn) throw new UserError('로그인이 필요합니다. Claude 계정을 먼저 연결해 주세요')
+      return arrangeByChat({ plan, items, catalog: await this.catalog(), message }, deps.arrange!)
     },
 
     async addProduct(draft: unknown) {

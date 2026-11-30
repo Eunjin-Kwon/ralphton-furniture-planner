@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 import { claudeAuthLogin, claudeAuthStatus } from './auth.ts'
-import { convertPlan, convertProduct } from './claude.ts'
+import { askArrange, convertPlan, convertProduct } from './claude.ts'
 import { createService, type Service } from './service.ts'
 
 const MAX_BODY = 25 * 1024 * 1024
@@ -53,6 +53,8 @@ async function route(service: Service, method: string, path: string, req: Incomi
       return service.catalog()
     case 'POST product-draft':
       return service.readProduct(body)
+    case 'POST chat':
+      return service.chat(body)
     case 'POST products':
       return service.addProduct(body)
     default:
@@ -74,6 +76,7 @@ export function apiPlugin(): Plugin {
         startLogin: claudeAuthLogin,
         convertPlan: convertPlan(root),
         convertProduct: convertProduct(),
+        arrange: askArrange(),
       })
       server.middlewares.use('/api', async (req: IncomingMessage, res: ServerResponse) => {
         const send = (status: number, value: unknown) => {
